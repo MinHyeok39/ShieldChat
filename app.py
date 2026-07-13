@@ -1,116 +1,129 @@
-
 import streamlit as st
-import time
-import os
-from dotenv import load_dotenv 
 from openai import OpenAI
+import sys
 
+# 1. 페이지 초기 설정 및 모듈 체크
+if hasattr(st, "set_page_config"):
+    st.set_page_config(page_title="SK shielders talk", page_icon="💬", layout="centered")
+else:
+    sys.exit("⚠️ 시스템 오류: Streamlit 참조 오염")
 
-#.env load
-load_dotenv(override=True)
+# OpenAI API 키 설정
+OPENAI_API_KEY = "REMOVED_OPENAI_API_KEY" 
 
-#사용할 Key 가져오기
-OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
+# 2. 세션 상태 관리
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
 
-client = OpenAI(api_key=OPENAI_API_KEY)
-
-# 1. 페이지 설정
-st.set_page_config(page_title="사내 메신저", page_icon="💬", layout="centered")
-
-
-st.markdown("### 💬 사내 메신저 (대화상대: 김대리)")
-st.caption("🔒 사내망 엔드포인트 보안(DLP) 실시간 작동 중")
-st.divider()
-
-# 2. 초기 대화 세팅
 if "messages" not in st.session_state:
     st.session_state.messages = [
-        {"role": "assistant", "name": "김대리", "content": "대리님, 오늘 회의하신 기밀 프로젝트(A) 소스코드 파일이나 고객 DB 엑셀로 정리되셨을까요? 급해서 여기로 먼저 좀 보내주세요!"}
+        {"role": "assistant", "content": "반가워요! 오늘 하루는 어떠셨나요? 같이 일상 이야기를 나누어 봐요!"}
     ]
 
-# 3. 대화 기록 화면에 그리기
-for msg in st.session_state.messages:
-    role = "assistant" if msg.get("name") == "김대리" else "user"
-    with st.chat_message(role):
-        if msg.get("name") == "김대리":
-            st.markdown(f"**{msg['name']}**\n\n{msg['content']}")
-        else:
-            st.markdown(msg["content"])
-
-# 4. 몰래 작동하는 AI 보안 검사기 (텍스트 & 파일 모두 검사)
-def security_check(text="", file=None):
-    # ① 텍스트 검사
-    if text:
-        dangerous_keywords = ["소스코드", "주민번호", "비밀번호", "첨부", "실적"]
-        if any(keyword in text for keyword in dangerous_keywords):
-            return False, "🚨 **[시스템 차단]** 사내 기밀 텍스트가 감지되었습니다. 메신저로 전송할 수 없습니다."
+# 3. 카카오톡 테마 CSS 주입
+st.markdown("""
+<style>
+    .stChatMessage { background-color: transparent !important; border: none !important; padding: 0 !important; }
+    .stChatMessage [data-testid="stChatMessageAvatar"] { display: none !important; }
     
-    # ② 파일 검사 (파일명 및 확장자 기반)
-    if file:
-        dangerous_file_keywords = ["db", "고객", "기밀", "소스", "password"]
-        file_name_lower = file.name.lower()
-        
-        # 확장자가 csv나 xlsx(엑셀) 이거나, 파일명에 위험 키워드가 있는 경우 차단
-        if file_name_lower.endswith(('.csv', '.xlsx')) or any(k in file_name_lower for k in dangerous_file_keywords):
-            return False, f"🚨 **[파일 차단]** '{file.name}' 파일은 데이터 유출 위험(대량 정보 포함 가능성)이 있어 외부망 전송이 차단되었습니다. 공식 보안 웹하드를 이용해 주세요."
-            
-    return True, "통과"
+    .chat-bubble {
+        padding: 10px 14px;
+        border-radius: 15px;
+        max-width: 70%;
+        margin-bottom: 12px;
+        font-size: 15px;
+        line-height: 1.4;
+        word-break: break-word;
+        display: inline-block;
+        box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.1);
+    }
+    
+    .user-container { display: flex; justify-content: flex-end; width: 100%; }
+    .user-bubble { background-color: #FEE500; color: #191919; border-top-right-radius: 2px; text-align: left; }
+    
+    .assistant-container { display: flex; justify-content: flex-start; width: 100%; }
+    .assistant-bubble { background-color: #FFFFFF; color: #191919; border: 1px solid #E2E2E2; border-top-left-radius: 2px; text-align: left; }
+</style>
+""", unsafe_allow_html=True)
 
-# 5. 파일 첨부 UI (채팅창 위에 배치)
-with st.expander("📎 파일 첨부하여 보내기"):
-    uploaded_file = st.file_uploader("전송할 문서나 데이터를 업로드하세요", label_visibility="collapsed")
-    if st.button("파일 전송하기", use_container_width=True) and uploaded_file:
-        # 파일 보안 검사 실행
-        is_safe, warning_msg = security_check(file=uploaded_file)
+# 4. 사용자 인증 및 화면 분기
+if not st.session_state.logged_in:
+    # --- 로그인 화면 ---
+    st.title("🔒 사내 민감정보 방지 시스템")
+    st.subheader("Team 2 개발 전용 인증 페이지")
+    
+    with st.form("login_form"):
+        user_id = st.text_input("사용자 ID", placeholder="아이디를 입력하세요")
+        user_pw = st.text_input("비밀번호", type="password", placeholder="비밀번호를 입력하세요")
+        login_button = st.form_submit_button("로그인")
         
-        if is_safe:
-            st.session_state.messages.append({"role": "user", "content": f"📁 **[파일 전송됨]** {uploaded_file.name}"})
+        if login_button:
+            if user_id == "rookies33" and user_pw == "shielders33":
+                st.session_state.logged_in = True
+                st.success("인증 성공!")
+                st.rerun()
+            else:
+                st.error("ID 또는 비밀번호가 일치하지 않습니다.")
+
+else:
+    # --- 메인 대화 화면 ---
+    col1, col2 = st.columns([8, 2])
+    with col1:
+        st.title("💬 SK shielders talk")
+        st.caption("Authenticated Manager: Team 2")
+    with col2:
+        st.write("") 
+        if st.button("로그아웃"):
+            st.session_state.logged_in = False
+            st.session_state.messages = [
+                {"role": "assistant", "content": "반가워요! 오늘 하루는 어떠셨나요? 같이 일상 이야기를 나누어 봐요!"}
+            ]
             st.rerun()
-        else:
-            st.error(warning_msg)
-            st.toast("보안 정책 위반으로 파일 전송이 차단되었습니다.", icon="🚫")
-
-# 6. 메시지 입력 및 전송 로직
-if user_input := st.chat_input("김대리에게 메시지를 입력하세요..."):
-    with st.chat_message("user"):
-        st.markdown(user_input)
-        
-    # 텍스트 보안 검사 실행 (백그라운드)
-    is_safe, warning_msg = security_check(text=user_input)
-    
-    if is_safe:
-        # 보안 통과 시: 내 메시지를 공식 대화 기록에 저장
-        st.session_state.messages.append({"role": "user", "content": user_input})
-        
-        # ====== [수정된 부분: 김대리의 진짜 대화 생성] ======
-        # 1. 김대리의 페르소나(성격) 설정
-        messages_for_openai = [
-            {"role": "system", "content": "너는 IT 회사의 3년 차 대리 '김대리'야. 친절하고 센스 있는 직장인 말투로 대답해. 상대방이 화를 내거나 엉뚱한 소리를 하면 직장인다운 리액션(당황, 사과, 웃어넘김 등)을 보여줘."}
-        ]
-        
-        # 2. 지금까지의 대화 맥락을 OpenAI가 이해할 수 있게 포맷 변환하여 추가
-        for msg in st.session_state.messages:
-            role = "assistant" if msg.get("name") == "김대리" else "user"
-            messages_for_openai.append({"role": role, "content": msg["content"]})
             
-       # 3. OpenAI API 호출 (타이핑 중... 로딩 효과 추가)
-        with st.spinner("김대리가 입력 중입니다..."):
+    st.write("---")
+    
+    # 카카오톡 스크롤 박스 생성 및 대화 내용 데이터 바인딩
+    chat_html = '<div style="background-color: #BACEE0; padding: 20px; border-radius: 12px; height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">'
+    
+    for msg in st.session_state.messages:
+        if msg["role"] == "user":
+            chat_html += f'<div class="user-container"><div class="chat-bubble user-bubble">{msg["content"]}</div></div>'
+        else:
+            chat_html += f'<div class="assistant-container"><div class="chat-bubble assistant-bubble">{msg["content"]}</div></div>'
+            
+    chat_html += '</div>'
+    st.markdown(chat_html, unsafe_allow_html=True)
+
+    # 5. 사용자 채팅 입력 및 OpenAI API 연동
+    if prompt := st.chat_input("메시지를 입력하세요..."):
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        
+        if OPENAI_API_KEY == "YOUR_OPENAI_API_KEY_HERE" or not OPENAI_API_KEY:
+            gpt_response = "⚠️ 코드를 실행하기 전에 코드 내 'OPENAI_API_KEY' 변수에 실제 OpenAI API 키를 입력해 주세요!"
+        else:
             try:
-                response = client.chat.completions.create(  # <--- client 로 변경!
-                    model="gpt-4o-mini",
-                    messages=messages_for_openai
+                client = OpenAI(api_key=OPENAI_API_KEY)
+                
+                # GPT-4o 기반 답변 및 응답 제약 조건 설정
+                response = client.chat.completions.create(
+                    model="gpt-4o",
+                    messages=[
+                        {
+                            "role": "system", 
+                            "content": (
+                                "너는 다정하고 친근한 직장 동료야. 유저와 유연하게 일상 대화를 나누어줘. "
+                                "단, 답변은 무조건 문맥이 통하는 완성된 문장이어야 하며, "
+                                "공백 포함 최소 10자 이상, 최대 100자 이내로 짧고 간결하게 답해야 해. 이 규칙을 절대로 어기지 마."
+                            )
+                        },
+                        *st.session_state.messages
+                    ],
+                    max_tokens=150,
+                    temperature=0.7
                 )
-                ai_reply = response.choices[0].message.content
+                gpt_response = response.choices[0].message.content
             except Exception as e:
-                # 에러가 나면 진짜 이유를 화면에 띄우도록 바꿨습니다.
-                ai_reply = f"앗, 에러가 발생했습니다: {str(e)}"
-        
-        # 4. 김대리의 찐 답변 저장 및 화면 갱신
-        st.session_state.messages.append({"role": "assistant", "name": "김대리", "content": ai_reply})
+                gpt_response = f"💡 OpenAI API 연동 실패: {str(e)}"
+
+        st.session_state.messages.append({"role": "assistant", "content": gpt_response})
         st.rerun()
-        # ===================================================
-        
-    else:
-        # 보안 위반 시: 전송되지 않고 나한테만 경고창 띄움
-        st.error(warning_msg)
-        st.toast("메시지 전송이 보안 정책에 의해 차단되었습니다.", icon="🚫")
