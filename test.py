@@ -1,8 +1,7 @@
 from openai import OpenAI
 
 # 1. 여기에 새로 받은 키를 직접 넣으세요! (따옴표 필수)
-TEST_API_KEY ="REMOVED_OPENAI_API_KEY"
-
+TEST_API_KEY =""
 print("🔄 OpenAI 서버에 연결을 시도합니다...")
 
 try:
