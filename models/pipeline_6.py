@@ -37,7 +37,8 @@ class CensorshipPipeline:
         level = self._max_level(level, ml_level)
 
         # 3) LLM 정밀 검열 (규칙에서 이미 HIGH면 비용 절감 위해 생략 가능)
-        censored_md = self.rule.redact(text, rule_res["detections"])
+        # 규칙 필터 V2는 탐지 결과와 span만 반환하므로 마스킹은 파이프라인에서 한다.
+        censored_md = self._mask_spans(text, rule_res["detections"])
         warning = ""
         if self.llm and level != RiskLevel.HIGH:
             llm_res = self.llm.analyze_text(text)
@@ -54,6 +55,16 @@ class CensorshipPipeline:
             "warning": warning or self._default_warning(RiskLevel(level)),
             "rule_detections": rule_res["detections"],
         }
+
+    @staticmethod
+    def _mask_spans(text: str, detections: list[dict]) -> str:
+        """탐지된 span을 문장 뒤쪽부터 마스킹 문구로 바꾼다."""
+        unique = {(item["span"], item["name"]): item for item in detections}
+        result = text
+        for item in sorted(unique.values(), key=lambda d: d["span"][0], reverse=True):
+            start, end = item["span"]
+            result = result[:start] + f"`[{item['name']} 마스킹됨]`" + result[end:]
+        return result
 
     @staticmethod
     def _default_warning(level: RiskLevel) -> str:
