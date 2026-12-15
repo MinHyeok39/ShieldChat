@@ -10,6 +10,7 @@
 | 기간 | 2026.07.13 – 2026.07.20 (최종 발표 7/20) |
 | 팀 | 2조 · 8명 |
 | 담당 | ML/DL/LLM 파트 — 1차 탐지 규칙 필터(Rule Filter) 설계·개선 |
+| 최종 시연 앱 | [ShieldChat_SC](https://github.com/MinHyeok39/ShieldChat_SC) (Streamlit 메신저와 학습된 모델) |
 
 <br>
 
@@ -45,6 +46,16 @@ flowchart LR
 | Policy Engine | 대표 라벨별 위험도에 따라 최종 조치를 결정하고 감사 로그를 남김 |
 
 <br>
+
+<!-- 시연 화면: docs/images/ 폴더에 캡처 3장을 넣은 뒤 이 주석을 풀어 주세요.
+## 시연 화면
+
+| 전송 전 경고와 선택 | 마스킹되어 전송된 메시지 | 첨부 파일 검사 |
+|---|---|---|
+| ![전송 전 경고](docs/images/warning.png) | ![마스킹 전송](docs/images/masked.png) | ![첨부 파일 검사](docs/images/attachment.png) |
+
+<br>
+-->
 
 ## 탐지 라벨 체계
 
@@ -88,6 +99,8 @@ KDPII Dataset Revised의 33개 라벨을 사내 메신저 환경에 맞게 8개 
 
 전체 라벨에 단일 threshold(0.85)를 적용했을 때는 정상 메시지 통과율이 99.7%였지만 recall이 30.64%에 그쳤습니다. 위험도에 따라 라벨별 threshold를 따로 두는 방식으로 바꿔 recall을 84.42%까지 끌어올렸습니다.
 
+위 수치는 팀 전체 파이프라인의 최종 평가 결과입니다. 전처리 코드(`data/config.py`)는 문장 단위 데이터를 학습 8 : 평가 2로 계층 분할(stratify)합니다.
+
 <br>
 
 ## 담당 역할: Rule Filter 재설계
@@ -111,13 +124,18 @@ KDPII Dataset Revised의 33개 라벨을 사내 메신저 환경에 맞게 8개 
 - 발견된 라벨을 우선순위대로 정리해 다중 라벨과 최종 라벨을 함께 반환
 - 마스킹은 필터에서 분리해, 규칙·ML·LLM 결과를 모두 합치는 파이프라인과 UI에서 처리하도록 역할을 나눔
 
-**실행 예시**
+**실행해 보기**
 
-```python
-from rule_filter_2 import RuleFilter
+규칙 필터는 표준 라이브러리와 `python-dotenv`만 있으면 따로 돌려 볼 수 있습니다.
 
-RuleFilter().scan("김과장님 계좌번호는 110-12345-678901이고 연락처는 010-1234-5678입니다.")
+```bash
+git clone https://github.com/MinHyeok39/ShieldChat.git
+cd ShieldChat/models
+pip install python-dotenv
+python -c "from rule_filter_2 import RuleFilter; print(RuleFilter().scan('김과장님 계좌번호는 110-12345-678901이고 연락처는 010-1234-5678입니다.'))"
 ```
+
+출력 요약:
 
 ```text
 label        : FINANCIAL                                  # 최종 대표 라벨
@@ -169,9 +187,9 @@ ShieldChat/
 
 | 파트 | 역할 | 담당 |
 |---|---|---|
-| Frontend | Streamlit 메신저 UI, 로그인·알림·피드백 화면 | 김준영, 안병현 |
-| Data | 데이터 수집·라벨 정리·전처리, Feature Engineering | 김도율, 김미진 |
-| ML/DL/LLM | Rule Filter, Token Classifier, LLM Context Review, Policy Engine | 신선빈, **김민혁**, 송승준, 정서윤 |
+| Frontend | Streamlit 메신저 UI, 로그인·알림·피드백 화면 | 김\*\*, 안\*\* |
+| Data | 데이터 수집·라벨 정리·전처리, Feature Engineering | 김\*\*, 김\*\* |
+| ML/DL/LLM | Rule Filter, Token Classifier, LLM Context Review, Policy Engine | 신\*\*, **김민혁**, 송\*\*, 정\*\* |
 
 <br>
 
