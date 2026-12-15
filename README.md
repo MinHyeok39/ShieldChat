@@ -26,16 +26,16 @@ ShieldChat은 형태가 분명한 정보는 규칙으로 빠르게 잡고, 문�
 
 ```mermaid
 flowchart LR
-    U[Streamlit 메신저 UI<br/>로그인 · 채팅 · 파일 첨부] --> R[1단계<br/>Rule Filter<br/>정규식 탐지]
-    R --> M[2단계<br/>ML/DL Token Classifier<br/>앙상블]
-    M --> L[3단계<br/>LLM Context Review<br/>문맥 검토]
+    U[Streamlit<br/>메신저 UI<br/>로그인 · 채팅<br/>파일 첨부] --> R[1단계<br/>Rule Filter<br/>정규식 탐지]
+    R --> M[2단계<br/>ML/DL Token<br/>Classifier<br/>앙상블]
+    M --> L[3단계<br/>LLM Context<br/>Review<br/>문맥 검토]
     L --> P[4단계<br/>Policy Engine<br/>위험도 판단]
     P --> A{조치}
     A --> A1[허용]
     A --> A2[경고]
     A --> A3[마스킹]
     A --> A4[차단]
-    P -.-> G[감사 로그 · 사용자 피드백]
+    P -.-> G[감사 로그<br/>사용자 피드백]
 ```
 
 | 단계 | 역할 |
